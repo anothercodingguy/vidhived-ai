@@ -3,7 +3,7 @@
 Covers: upload, document retrieval, PDF access, Q&A, health check,
 error handling, input validation, and edge cases.
 
-Run with: pytest tests/ -v --cov=. --cov-report=term-missing
+Run with: pytest tests/ -v
 """
 import io
 import json
