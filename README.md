@@ -101,10 +101,10 @@ If port 5000 is taken (macOS AirPlay uses it), start the backend with `PORT=5001
 
 ```bash
 cd backend && pytest tests/ -v   # 20 route tests: health, upload validation, document, pdf, ask
-cd frontend && npm test          # 1 Jest smoke test for the home page
+cd frontend && npm test          # 12 Jest tests: home page upload flow, API client errors, summary formatting
 ```
 
-The backend tests call `/api/...` paths, while the routes are registered without a prefix, so most of them fail until the paths are updated. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lints and builds; it does not run either suite.
+Neither suite needs API keys or network access. The backend tests cover routes and input checks; the PDF analysis and the Groq and Sarvam calls have no tests yet. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lints both apps, runs both suites and builds the frontend on every push to `main`.
 
 ## Deployment
 
