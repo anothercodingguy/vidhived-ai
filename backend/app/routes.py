@@ -122,12 +122,14 @@ def _run_analysis_background(app, doc_id: str, file_path: str):
             high_risk = len([c for c in clauses if c["category"] == "Red"])
             med_risk = len([c for c in clauses if c["category"] == "Yellow"])
             low_risk = len([c for c in clauses if c["category"] == "Green"])
+            analyzed = high_risk + med_risk + low_risk
+            analyzed_text = f"{analyzed}" if analyzed == len(clauses) else f"{analyzed} of {len(clauses)}"
 
             full_summary_block = (
                 f"**Document Statistics**\n"
                 f"- Pages: {page_count}\n"
                 f"- Words: {word_count:,}\n"
-                f"- Clauses analyzed: {len(clauses)}\n"
+                f"- Clauses analyzed: {analyzed_text}\n"
                 f"- High risk: {high_risk} | Medium risk: {med_risk} | Low risk: {low_risk}\n\n"
                 f"**AI Summary**\n{summary_text}"
             )

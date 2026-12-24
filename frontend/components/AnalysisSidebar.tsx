@@ -16,14 +16,16 @@ interface AnalysisSidebarProps {
 
 type RiskFilter = 'all' | Clause['category']
 
-// One place that maps the backend's Red/Yellow/Green to labels and token classes.
+// One place that maps the backend's categories to labels and token classes.
 const RISK = {
   Red: { label: 'High', badge: 'badge-red', dot: 'dot-high', bar: 'bg-risk-high', text: 'text-risk-high' },
   Yellow: { label: 'Medium', badge: 'badge-yellow', dot: 'dot-medium', bar: 'bg-risk-medium', text: 'text-risk-medium' },
   Green: { label: 'Low', badge: 'badge-green', dot: 'dot-low', bar: 'bg-risk-low', text: 'text-risk-low' },
+  // The AI gave no usable answer, so there is no score to show.
+  NotAnalyzed: { label: 'Not analyzed', badge: 'badge-neutral', dot: 'bg-ink-muted', bar: 'bg-line', text: 'text-ink-muted' },
 } as const
 
-const riskOf = (category: string) => RISK[category as keyof typeof RISK] ?? RISK.Yellow
+const riskOf = (category: string) => RISK[category as keyof typeof RISK] ?? RISK.NotAnalyzed
 
 const sectionLabel = 'text-xs font-semibold uppercase tracking-wider text-ink-muted'
 
@@ -42,8 +44,10 @@ export default function AnalysisSidebar({
     const high = clauses.filter(c => c.category === 'Red').length
     const medium = clauses.filter(c => c.category === 'Yellow').length
     const low = clauses.filter(c => c.category === 'Green').length
-    const avgScore = clauses.length ? clauses.reduce((s, c) => s + c.score, 0) / clauses.length : 0
-    return { high, medium, low, total: clauses.length, avgScore }
+    // Clauses without a score must not pull the average up or down.
+    const scores = clauses.flatMap(c => (c.score === null ? [] : [c.score]))
+    const avgScore = scores.length ? scores.reduce((sum, s) => sum + s, 0) / scores.length : null
+    return { high, medium, low, notAnalyzed: clauses.length - high - medium - low, total: clauses.length, avgScore }
   }, [clauses])
 
   const filtered = useMemo(() => {
@@ -60,12 +64,14 @@ export default function AnalysisSidebar({
     el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
   }, [highlightedClauseId])
 
-  const avgRisk = stats.avgScore > 0.6 ? RISK.Red : stats.avgScore > 0.3 ? RISK.Yellow : RISK.Green
+  const avgScore = stats.avgScore ?? 0
+  const avgRisk = avgScore > 0.6 ? RISK.Red : avgScore > 0.3 ? RISK.Yellow : RISK.Green
 
   const filters = [
     { key: 'Red', count: stats.high },
     { key: 'Yellow', count: stats.medium },
     { key: 'Green', count: stats.low },
+    { key: 'NotAnalyzed', count: stats.notAnalyzed },
   ] as const
 
   return (
@@ -76,16 +82,25 @@ export default function AnalysisSidebar({
         <section aria-label="Risk overview" className="card animate-fadeIn p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <h2 className={sectionLabel}>Risk Overview</h2>
-            {stats.total > 0 && (
+            {stats.avgScore !== null && (
               <p className={`text-sm font-semibold ${avgRisk.text}`}>
-                Average clause risk {(stats.avgScore * 100).toFixed(0)}%
+                Average clause risk {(avgScore * 100).toFixed(0)}%
               </p>
             )}
           </div>
 
+          {stats.notAnalyzed > 0 && (
+            <p className="mb-3 text-sm leading-relaxed text-ink-secondary">
+              {stats.notAnalyzed === stats.total
+                ? 'The AI could not analyze this document, so its clauses have no risk score.'
+                : `${stats.notAnalyzed} of ${stats.total} clauses could not be analyzed and have no risk score.`}
+              {' '}Upload the file again later to retry.
+            </p>
+          )}
+
           <div
             role="img"
-            aria-label={`${stats.high} high risk, ${stats.medium} medium risk and ${stats.low} low risk clauses`}
+            aria-label={`${stats.high} high risk, ${stats.medium} medium risk, ${stats.low} low risk and ${stats.notAnalyzed} not analyzed clauses`}
             className="mb-3 flex h-2 overflow-hidden rounded-full bg-line"
           >
             {stats.total > 0 && (
@@ -98,7 +113,7 @@ export default function AnalysisSidebar({
           </div>
 
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter clauses by risk">
-            {filters.map(({ key, count }) => (
+            {filters.filter(f => f.key !== 'NotAnalyzed' || f.count > 0).map(({ key, count }) => (
               <button
                 key={key}
                 type="button"
@@ -212,7 +227,7 @@ function ClauseCard({ clause, isHighlighted, onShow, onAsk }: ClauseCardProps) {
         <span className="mb-2 flex flex-wrap items-center gap-2">
           <span className={`badge ${risk.badge}`}>
             <span className={`dot ${risk.dot}`} />
-            {risk.label}<span className="sr-only"> risk</span>
+            {risk.label}{clause.score !== null && <span className="sr-only"> risk</span>}
           </span>
           <span className="rounded bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink-secondary">
             {clause.type}
@@ -301,15 +316,17 @@ function ClauseCard({ clause, isHighlighted, onShow, onAsk }: ClauseCardProps) {
           </div>
         )}
 
-        <div className="flex items-center gap-3 pt-1">
-          <span className="text-xs font-medium text-ink-muted">Risk score:</span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
-            <div className={`h-full rounded-full ${risk.bar}`} style={{ width: `${clause.score * 100}%` }} />
+        {clause.score !== null && (
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-medium text-ink-muted">Risk score:</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <div className={`h-full rounded-full ${risk.bar}`} style={{ width: `${clause.score * 100}%` }} />
+            </div>
+            <span className="text-xs font-semibold text-ink">
+              {(clause.score * 100).toFixed(0)}%
+            </span>
           </div>
-          <span className="text-xs font-semibold text-ink">
-            {(clause.score * 100).toFixed(0)}%
-          </span>
-        </div>
+        )}
       </div>
     </li>
   )

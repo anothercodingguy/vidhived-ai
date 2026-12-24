@@ -239,6 +239,8 @@ export default function DocumentPage() {
   // Completed with nothing to show: the PDF has no text layer (a scan). The backend has no OCR.
   const noText = isCompleted && clauses.length === 0
   const hasResults = isCompleted && !noText
+  // Clauses the AI gave no usable answer for. Only call the analysis complete when there are none.
+  const notAnalyzed = clauses.filter(c => c.category === 'NotAnalyzed').length
 
   return (
     <div className="h-app flex flex-col bg-canvas md:p-3 lg:p-5">
@@ -267,11 +269,16 @@ export default function DocumentPage() {
                 </span>
               )}
               {isProcessing && pollError && <span className="badge badge-red normal-case tracking-normal">Not updating</span>}
-              {hasResults && (
+              {hasResults && notAnalyzed === 0 && (
                 <span className="badge badge-green normal-case tracking-normal">
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
                   Complete
                 </span>
+              )}
+              {hasResults && notAnalyzed > 0 && (
+                notAnalyzed === clauses.length
+                  ? <span className="badge badge-red normal-case tracking-normal">Not analyzed</span>
+                  : <span className="badge badge-yellow normal-case tracking-normal">Partly analyzed</span>
               )}
               {noText && <span className="badge badge-neutral normal-case tracking-normal">No text found</span>}
               {isFailed && <span className="badge badge-red normal-case tracking-normal">Failed</span>}

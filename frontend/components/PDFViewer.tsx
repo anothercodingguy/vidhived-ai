@@ -18,11 +18,12 @@ const PAGE_PADDING = 16 // px of space around the page inside the scroll area
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-const RISK_LABEL: Record<string, string> = { Red: 'High', Yellow: 'Medium', Green: 'Low' }
+const RISK_LABEL: Record<string, string> = { Red: 'High risk', Yellow: 'Medium risk', Green: 'Low risk', NotAnalyzed: 'Not analyzed' }
 const RISK_VAR: Record<string, string> = {
   Red: 'var(--color-risk-high)',
   Yellow: 'var(--color-risk-medium)',
   Green: 'var(--color-risk-low)',
+  NotAnalyzed: 'var(--color-text-muted)',
 }
 
 export default function PdfViewer({
@@ -299,7 +300,7 @@ export default function PdfViewer({
             const sy = rendered.height / clause.ocr_page_height!
             const v = clause.bounding_box!.vertices
             const isHighlighted = highlightedClauseId === clause.id
-            const risk = RISK_LABEL[clause.category] ?? 'Medium'
+            const risk = RISK_LABEL[clause.category] ?? RISK_LABEL.NotAnalyzed
 
             return (
               <button
@@ -308,7 +309,7 @@ export default function PdfViewer({
                 data-clause-id={clause.id}
                 className="pdf-overlay-box"
                 aria-pressed={isHighlighted}
-                aria-label={`${clause.type} clause, ${risk.toLowerCase()} risk. Show details.`}
+                aria-label={`${clause.type} clause, ${risk.toLowerCase()}. Show details.`}
                 title={`${clause.type}: ${clause.explanation}`}
                 onClick={() => onClauseClick?.(clause.id)}
                 style={{
@@ -316,12 +317,12 @@ export default function PdfViewer({
                   top: v[0].y * sy,
                   width: (v[1].x - v[0].x) * sx,
                   height: (v[3].y - v[0].y) * sy,
-                  ['--overlay-color' as any]: RISK_VAR[clause.category] ?? RISK_VAR.Yellow,
+                  ['--overlay-color' as any]: RISK_VAR[clause.category] ?? RISK_VAR.NotAnalyzed,
                 }}
               >
                 {isHighlighted && (
                   <span aria-hidden="true" className="absolute -top-6 left-0 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">
-                    {clause.type} · {risk} risk
+                    {clause.type} · {risk}
                   </span>
                 )}
               </button>
