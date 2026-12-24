@@ -4,7 +4,10 @@ from app import create_app
 from app.models import db
 
 @pytest.fixture
-def app():
+def app(tmp_path, monkeypatch):
+    # Uploads are saved under the current folder, so run each test in a temp one
+    monkeypatch.chdir(tmp_path)
+
     # Set testing config
     os.environ['FLASK_ENV'] = 'testing'
     os.environ['DATABASE_URL'] = 'sqlite:///:memory:'

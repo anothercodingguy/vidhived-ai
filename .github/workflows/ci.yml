@@ -34,7 +34,12 @@ jobs:
     - name: Validate Python syntax
       run: |
         cd backend
-        python -m py_compile app.py wsgi.py
+        python -m compileall -q app wsgi.py
+    
+    - name: Run tests
+      run: |
+        cd backend
+        pytest tests/ -v
 
   frontend-test:
     runs-on: ubuntu-latest
@@ -58,6 +63,11 @@ jobs:
       run: |
         cd frontend
         npm run lint
+    
+    - name: Run tests
+      run: |
+        cd frontend
+        npm test
     
     - name: Build
       run: |
