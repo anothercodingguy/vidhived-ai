@@ -125,8 +125,7 @@ Respond ONLY with valid JSON. No markdown, no extra text."""
         )
         result = json.loads(completion.choices[0].message.content)
 
-        # Validate required fields
-        result.setdefault("score", 0.5)
+        # Fill in optional fields. A missing score is an error (KeyError below), not a default.
         result.setdefault("category", "Yellow")
         result.setdefault("type", "General")
         result.setdefault("explanation", "Analyzed by AI")
@@ -144,18 +143,19 @@ Respond ONLY with valid JSON. No markdown, no extra text."""
         return result
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse clause analysis JSON: {e}")
-        return _fallback_clause_result("JSON parse error")
+        return _not_analyzed_result()
     except Exception as e:
         logger.error(f"Clause analysis failed: {e}", exc_info=True)
-        return _fallback_clause_result(str(e))
+        return _not_analyzed_result()
 
 
-def _fallback_clause_result(reason: str) -> Dict:
+def _not_analyzed_result(explanation: str = "The AI could not analyze this clause.") -> Dict:
+    """Result for a clause the AI gave no usable answer for. It has no score, so it is never shown as a real rating."""
     return {
-        "score": 0.5,
-        "category": "Yellow",
+        "score": None,
+        "category": "NotAnalyzed",
         "type": "General",
-        "explanation": f"Analysis unavailable: {reason[:50]}",
+        "explanation": explanation,
         "summary": "",
         "entities": [],
         "legal_terms": [],
@@ -204,8 +204,7 @@ def process_document(file_path: str) -> Tuple[str, List[Dict], str, int]:
         logger.warning("No Groq API key — returning dummy analysis")
         clauses = []
         for i, content in enumerate(structured_content[:10]):
-            dummy = _fallback_clause_result("No API Key")
-            dummy["type"] = "No AI"
+            dummy = _not_analyzed_result("No Groq API key is set, so this clause was not analyzed.")
             clauses.append(_build_clause_dict(i + 1, content, dummy))
         return full_text, clauses, "GROQ_API_KEY missing. AI analysis skipped.", page_count
 
@@ -226,7 +225,7 @@ def process_document(file_path: str) -> Tuple[str, List[Dict], str, int]:
                 clauses[i] = result
             except Exception as e:
                 logger.error(f"Error processing clause {i + 1}: {e}")
-                dummy = _fallback_clause_result(str(e))
+                dummy = _not_analyzed_result()
                 clauses[i] = _build_clause_dict(i + 1, structured_content[i], dummy)
 
     # Generate overall summary
@@ -253,4 +252,4 @@ def _generate_summary(client: Groq, full_text: str) -> str:
         return completion.choices[0].message.content
     except Exception as e:
         logger.error(f"Summary generation failed: {e}", exc_info=True)
-        return "Analysis complete, but summary generation failed."
+        return "The AI summary could not be generated."

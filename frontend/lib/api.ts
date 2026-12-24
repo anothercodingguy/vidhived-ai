@@ -10,8 +10,8 @@ export interface Clause {
   id: string
   text: string
   page_number: number
-  score: number
-  category: 'Red' | 'Yellow' | 'Green'
+  score: number | null // null when the AI could not analyze the clause
+  category: 'Red' | 'Yellow' | 'Green' | 'NotAnalyzed'
   type: string
   explanation: string
   summary: string

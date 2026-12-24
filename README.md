@@ -29,7 +29,7 @@ POST /upload -> PyMuPDF text blocks -> Groq GPT-OSS (JSON mode)  -> database -> 
 1. **Upload.** `POST /upload` checks the extension, the 20 MB limit and the `%PDF` header, stores the file, and returns `202` with a document ID. Analysis runs in a background thread.
 2. **Clause split.** PyMuPDF reads the text blocks on each page. Every block longer than 50 characters becomes a clause, kept with its page number and bounding box.
 3. **Scoring.** Each clause is sent to Groq (`openai/gpt-oss-120b`) with `response_format: json_object`. A `ThreadPoolExecutor` with 5 workers scores clauses in parallel.
-4. **Failure handling.** Each model gets up to 3 attempts with exponential backoff (1.5 s, then 3 s). If all 3 fail, the next model in the list is tried (`openai/gpt-oss-20b`). Missing fields get defaults and the score is clamped to 0-1. If the response cannot be parsed, the clause is stored as a neutral Yellow result and the rest of the document continues.
+4. **Failure handling.** Each model gets up to 3 attempts with exponential backoff (1.5 s, then 3 s). If all 3 fail, the next model in the list is tried (`openai/gpt-oss-20b`). Missing fields other than the score get defaults, and the score is clamped to 0-1. If there is still no usable answer, the clause is stored as not analyzed, with no score, and the rest of the document continues. The page then says "Partly analyzed" or "Not analyzed" instead of "Complete".
 5. **Storage.** Clauses, full text and summary are saved through SQLAlchemy (`Document`, `AnalysisResult`).
 6. **Display.** The frontend polls `GET /document/<id>` every 3 seconds. When the status is `completed`, it renders the PDF with PDF.js and draws each clause box scaled to the canvas.
 
@@ -46,7 +46,7 @@ Routes have no prefix and no authentication.
 | GET | `/document/<id>` | Status while processing; clauses, summary and full text when complete |
 | GET | `/pdf/<id>` | The original PDF |
 | POST | `/ask` | Answer a question about a document (`documentId`, `query`) |
-| GET | `/export/<id>/docx` | DOCX report of the Red and Yellow clauses |
+| GET | `/export/<id>/docx` | DOCX report of the Red and Yellow clauses, and any not analyzed |
 | POST | `/tts` | Text to speech; returns base64 WAV |
 | GET | `/tts/status` | Whether text-to-speech is configured |
 | POST, GET | `/notebooks` | Create or list notebooks |
@@ -79,7 +79,7 @@ python wsgi.py                  # http://localhost:5000
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `GROQ_API_KEY` | for analysis | none | Without it, uploads return placeholder results and Q&A is disabled |
+| `GROQ_API_KEY` | for analysis | none | Without it, clauses are marked as not analyzed and Q&A is disabled |
 | `SARVAM_API_KEY` | no | none | Enables `/tts` |
 | `DATABASE_URL` | no | `sqlite:///vidhived.db` | SQLAlchemy database URL |
 | `CORS_ORIGINS` | no | `*` | Allowed frontend origin |
@@ -100,11 +100,11 @@ If port 5000 is taken (macOS AirPlay uses it), start the backend with `PORT=5001
 ## Tests
 
 ```bash
-cd backend && pytest tests/ -v   # 20 route tests: health, upload validation, document, pdf, ask
-cd frontend && npm test          # 12 Jest tests: home page upload flow, API client errors, summary formatting
+cd backend && pytest tests/ -v   # 25 tests: health, upload validation, document, pdf, ask, failed AI analysis
+cd frontend && npm test          # 15 Jest tests: upload flow, API client errors, summary formatting, failed AI analysis
 ```
 
-Neither suite needs API keys or network access. The backend tests cover routes and input checks; the PDF analysis and the Groq and Sarvam calls have no tests yet. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lints both apps, runs both suites and builds the frontend on every push to `main`.
+Neither suite needs API keys or network access. The backend tests cover routes, input checks and what happens when the AI fails, using a fake in place of Groq. Real Groq and Sarvam calls are not tested. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lints both apps, runs both suites and builds the frontend on every push to `main`.
 
 ## Deployment
 

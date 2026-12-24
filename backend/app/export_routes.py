@@ -28,7 +28,7 @@ def export_docx(document_id: str):
         docx.add_heading("Key Identified Clauses", level=1)
         
         clauses = json.loads(doc.analysis.clauses_json)
-        # Sort by risk level: Red > Yellow > Green
+        # Sort by risk level: Red > Yellow > Green > not analyzed
         risk_map = {"Red": 0, "Yellow": 1, "Green": 2}
         clauses.sort(key=lambda c: risk_map.get(c.get("category", "Yellow"), 3))
 
@@ -38,13 +38,15 @@ def export_docx(document_id: str):
                 continue # Optionally skip low risk, or include all. We'll include all but color them.
                 
             heading = docx.add_heading(level=2)
-            run = heading.add_run(f"[{cat}] {clause.get('type', 'Clause')} (Score: {clause.get('score', 0):.2f})")
+            if cat == "NotAnalyzed":
+                run = heading.add_run(f"[Not analyzed] {clause.get('type', 'Clause')}")
+                run.font.color.rgb = RGBColor(0x6B, 0x72, 0x80)
+            else:
+                run = heading.add_run(f"[{cat}] {clause.get('type', 'Clause')} (Score: {clause.get('score', 0):.2f})")
             if cat == "Red":
                 run.font.color.rgb = RGBColor(0xDC, 0x26, 0x26)
             elif cat == "Yellow":
                 run.font.color.rgb = RGBColor(0xD9, 0x77, 0x06)
-            else:
-                run.font.color.rgb = RGBColor(0x16, 0xA3, 0x4A)
 
             docx.add_paragraph(f"Text: {clause.get('text', '')}")
             docx.add_paragraph(f"Explanation: {clause.get('explanation', '')}").bold = True
