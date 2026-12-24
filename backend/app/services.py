@@ -19,11 +19,11 @@ def get_groq_client() -> Optional[Groq]:
         return None
     return Groq(api_key=api_key)
 
-# Available Groq models in order of preference
+# Available Groq models in order of preference.
+# Groq retires models over time: https://console.groq.com/docs/deprecations
 GROQ_MODELS = [
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
-    "mixtral-8x7b-32768",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
 ]
 
 MAX_RETRIES = 3
@@ -37,7 +37,8 @@ def call_groq_api(client: Groq, messages: list, response_format: dict = None, ma
     for model in GROQ_MODELS:
         for attempt in range(max_retries):
             try:
-                params = {"messages": messages, "model": model}
+                # Both models reason before answering; "low" keeps that short
+                params = {"messages": messages, "model": model, "reasoning_effort": "low"}
                 if response_format:
                     params["response_format"] = response_format
 

@@ -22,14 +22,14 @@ Vidhived.ai reads a contract PDF, scores each clause for legal risk with an LLM,
 ## How analysis works
 
 ```
-POST /upload -> PyMuPDF text blocks -> Groq Llama 3.3 (JSON mode) -> database -> PDF.js overlay
+POST /upload -> PyMuPDF text blocks -> Groq GPT-OSS (JSON mode)  -> database -> PDF.js overlay
                 clauses + boxes        5 clauses in parallel         results     risk highlights
 ```
 
 1. **Upload.** `POST /upload` checks the extension, the 20 MB limit and the `%PDF` header, stores the file, and returns `202` with a document ID. Analysis runs in a background thread.
 2. **Clause split.** PyMuPDF reads the text blocks on each page. Every block longer than 50 characters becomes a clause, kept with its page number and bounding box.
-3. **Scoring.** Each clause is sent to Groq (`llama-3.3-70b-versatile`) with `response_format: json_object`. A `ThreadPoolExecutor` with 5 workers scores clauses in parallel.
-4. **Failure handling.** Each model gets up to 3 attempts with exponential backoff (1.5 s, then 3 s). If all 3 fail, the next model in the list is tried (`llama-3.1-8b-instant`, then `mixtral-8x7b-32768`). Missing fields get defaults and the score is clamped to 0-1. If the response cannot be parsed, the clause is stored as a neutral Yellow result and the rest of the document continues.
+3. **Scoring.** Each clause is sent to Groq (`openai/gpt-oss-120b`) with `response_format: json_object`. A `ThreadPoolExecutor` with 5 workers scores clauses in parallel.
+4. **Failure handling.** Each model gets up to 3 attempts with exponential backoff (1.5 s, then 3 s). If all 3 fail, the next model in the list is tried (`openai/gpt-oss-20b`). Missing fields get defaults and the score is clamped to 0-1. If the response cannot be parsed, the clause is stored as a neutral Yellow result and the rest of the document continues.
 5. **Storage.** Clauses, full text and summary are saved through SQLAlchemy (`Document`, `AnalysisResult`).
 6. **Display.** The frontend polls `GET /document/<id>` every 3 seconds. When the status is `completed`, it renders the PDF with PDF.js and draws each clause box scaled to the canvas.
 
@@ -60,7 +60,7 @@ Routes have no prefix and no authentication.
 
 - **Backend:** Python 3.11, Flask 3, Flask-SQLAlchemy (SQLite by default), PyMuPDF, Groq SDK, python-docx, Gunicorn
 - **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, pdfjs-dist
-- **External APIs:** Groq (Llama 3.3 70B), Sarvam AI (`bulbul:v3`, optional)
+- **External APIs:** Groq (GPT-OSS 120B), Sarvam AI (`bulbul:v3`, optional)
 
 ## Run locally
 
