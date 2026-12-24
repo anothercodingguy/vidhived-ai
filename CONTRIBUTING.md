@@ -57,11 +57,12 @@ npm run dev
 ```bash
 # Backend
 cd backend
-pytest tests/ -v --cov=. --cov-report=term-missing
+pytest tests/ -v
 
 # Frontend
 cd frontend
 npm run lint
+npm test
 ```
 
 ## Code Style
